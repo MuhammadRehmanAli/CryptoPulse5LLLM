@@ -2,42 +2,42 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import pandas as pd
 
-def create_pro_candlestick_chart(df: pd.DataFrame, coin: str = "BTC") -> go.Figure:
-    """Pro-grade Candlestick with Bollinger Bands, EMA 20, EMA 50, and Volume."""
+# Financial Terminal Palette
+BG_MAIN = "#0d1117"
+BG_PANEL = "#131722"
+GRID_COLOR = "#1e222d"
+BORDER_COLOR = "#2a2e39"
+TEXT_MUTED = "#787b86"
+TEXT_REGULAR = "#d1d4dc"
+BULL_COLOR = "#089981"
+BEAR_COLOR = "#f23645"
+
+def render_terminal_chart(df: pd.DataFrame, coin: str = "BTC") -> go.Figure:
+    """
+    Precision candlestick chart designed with institutional styling:
+    Crisp axes, no rounded smoothing, true OHLC with EMA 20 / EMA 50, and volume bars.
+    """
     if df.empty:
         fig = go.Figure()
-        fig.update_layout(title="No chart data available", template="plotly_dark")
+        fig.update_layout(
+            template="plotly_dark",
+            paper_bgcolor=BG_PANEL,
+            plot_bgcolor=BG_PANEL,
+            annotations=[dict(text="MARKET DATA FEED OFFLINE", showarrow=False, font=dict(color=TEXT_MUTED, size=13))]
+        )
         return fig
-    
-    # Technical Indicators
-    df["EMA_20"] = df["close"].ewm(span=20, adjust=False).mean()
-    df["EMA_50"] = df["close"].ewm(span=50, adjust=False).mean()
-    
-    # Bollinger Bands (20, 2)
-    rolling_mean = df["close"].rolling(window=20).mean()
-    rolling_std = df["close"].rolling(window=20).std()
-    df["BB_Upper"] = rolling_mean + (rolling_std * 2)
-    df["BB_Lower"] = rolling_mean - (rolling_std * 2)
+
+    df["ema_20"] = df["close"].ewm(span=20, adjust=False).mean()
+    df["ema_50"] = df["close"].ewm(span=50, adjust=False).mean()
 
     fig = make_subplots(
         rows=2, cols=1,
         shared_xaxes=True,
-        vertical_spacing=0.03,
-        row_heights=[0.75, 0.25],
-        subplot_titles=(f"<b>{coin}/USDT Technical Terminal</b> (Candles + Bollinger Bands + EMAs)", "<b>Volume</b>")
+        vertical_spacing=0.0,
+        row_heights=[0.78, 0.22]
     )
 
-    # Bollinger Bands
-    fig.add_trace(
-        go.Scatter(x=df["open_time"], y=df["BB_Upper"], line=dict(color="rgba(255,255,255,0.15)", width=1), name="BB Upper", showlegend=False),
-        row=1, col=1
-    )
-    fig.add_trace(
-        go.Scatter(x=df["open_time"], y=df["BB_Lower"], line=dict(color="rgba(255,255,255,0.15)", width=1), fill="tonexty", fillcolor="rgba(56, 139, 253, 0.05)", name="Bollinger Range"),
-        row=1, col=1
-    )
-
-    # Candlestick
+    # 1. Candlestick
     fig.add_trace(
         go.Candlestick(
             x=df["open_time"],
@@ -45,122 +45,148 @@ def create_pro_candlestick_chart(df: pd.DataFrame, coin: str = "BTC") -> go.Figu
             high=df["high"],
             low=df["low"],
             close=df["close"],
-            name="Price",
-            increasing=dict(line=dict(color="#00F5A0"), fillcolor="#00F5A0"),
-            decreasing=dict(line=dict(color="#FF4365"), fillcolor="#FF4365")
+            name="OHLC",
+            increasing_line_color=BULL_COLOR,
+            increasing_fillcolor=BULL_COLOR,
+            decreasing_line_color=BEAR_COLOR,
+            decreasing_fillcolor=BEAR_COLOR,
+            line_width=1.2
         ),
         row=1, col=1
     )
 
-    # EMAs
+    # 2. Moving Averages
     fig.add_trace(
-        go.Scatter(x=df["open_time"], y=df["EMA_20"], line=dict(color="#00D2FF", width=1.8), name="EMA 20"),
+        go.Scatter(
+            x=df["open_time"],
+            y=df["ema_20"],
+            name="EMA 20",
+            line=dict(color="#2962ff", width=1.2),
+            hoverinfo="skip"
+        ),
         row=1, col=1
     )
     fig.add_trace(
-        go.Scatter(x=df["open_time"], y=df["EMA_50"], line=dict(color="#FFA600", width=1.8), name="EMA 50"),
+        go.Scatter(
+            x=df["open_time"],
+            y=df["ema_50"],
+            name="EMA 50",
+            line=dict(color="#ff9800", width=1.2),
+            hoverinfo="skip"
+        ),
         row=1, col=1
     )
 
-    # Volume Bars
-    vol_colors = ["#00F5A0" if c >= o else "#FF4365" for c, o in zip(df["close"], df["open"])]
+    # 3. Volume
+    vol_colors = [BULL_COLOR if c >= o else BEAR_COLOR for c, o in zip(df["close"], df["open"])]
     fig.add_trace(
-        go.Bar(x=df["open_time"], y=df["volume"], marker_color=vol_colors, name="Volume", showlegend=False),
+        go.Bar(
+            x=df["open_time"],
+            y=df["volume"],
+            marker_color=vol_colors,
+            name="Volume",
+            showlegend=False
+        ),
         row=2, col=1
     )
 
     fig.update_layout(
         template="plotly_dark",
-        paper_bgcolor="#0d1117",
-        plot_bgcolor="#161b22",
-        margin=dict(l=20, r=20, t=35, b=20),
+        paper_bgcolor=BG_PANEL,
+        plot_bgcolor=BG_PANEL,
+        margin=dict(l=45, r=10, t=10, b=10),
         xaxis_rangeslider_visible=False,
-        height=540,
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, bgcolor="rgba(0,0,0,0)")
+        height=480,
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=0.98,
+            xanchor="left",
+            x=0.01,
+            font=dict(size=11, family="JetBrains Mono, SF Mono, Consolas, monospace", color=TEXT_MUTED),
+            bgcolor="rgba(19, 23, 34, 0.7)"
+        ),
+        hovermode="x unified"
     )
-    fig.update_yaxes(gridcolor="#21262d")
-    fig.update_xaxes(gridcolor="#21262d")
+
+    fig.update_xaxes(
+        gridcolor=GRID_COLOR,
+        zeroline=False,
+        showline=True,
+        linecolor=BORDER_COLOR,
+        tickfont=dict(family="JetBrains Mono, SF Mono, Consolas, monospace", size=10, color=TEXT_MUTED)
+    )
+    fig.update_yaxes(
+        gridcolor=GRID_COLOR,
+        zeroline=False,
+        showline=True,
+        linecolor=BORDER_COLOR,
+        side="right",
+        tickfont=dict(family="JetBrains Mono, SF Mono, Consolas, monospace", size=10, color=TEXT_MUTED)
+    )
     return fig
 
-def create_exchange_radar_chart(prices: dict, coin: str = "BTC") -> go.Figure:
-    """Clear bar chart spotlighting exact price differences across Binance, Coinbase, and Kraken."""
+def render_cross_exchange_spread_chart(prices: dict) -> go.Figure:
+    """
+    Renders horizontal micro-spread divergence bar chart showing exact variance across venues.
+    """
     if not prices or len(prices) == 0:
         return go.Figure()
 
-    exchanges = list(prices.keys())
-    vals = list(prices.values())
-    min_val = min(vals)
-    max_val = max(vals)
+    venues = list(prices.keys())
+    values = list(prices.values())
+    min_v = min(values)
+    max_v = max(values)
+    ref_val = min_v
 
-    # Color coded: green for lowest (best buy), red for highest (best sell)
+    diffs = [round(v - ref_val, 2) for v in values]
+    diff_pcts = [round(((v - ref_val) / ref_val) * 100, 3) for v in values]
+
     colors = []
     text_labels = []
-    for ex, val in zip(exchanges, vals):
-        diff = val - min_val
-        if val == min_val:
-            colors.append("#00F5A0") # Best price to buy
-            text_labels.append(f"<b>${val:,.2f}</b><br><span style='color:#00F5A0'>LOWEST (Best Buy)</span>")
-        elif val == max_val:
-            colors.append("#FF4365") # Highest price to sell
-            text_labels.append(f"<b>${val:,.2f}</b><br><span style='color:#FF4365'>HIGHEST (+${diff:,.2f})</span>")
+    for v in values:
+        if v == min_v:
+            colors.append(BULL_COLOR)
+            text_labels.append(f"${v:,.2f}  [BASE MIN]")
+        elif v == max_v:
+            colors.append(BEAR_COLOR)
+            text_labels.append(f"${v:,.2f}  (+${v - min_v:,.2f})")
         else:
-            colors.append("#388bfd")
-            text_labels.append(f"<b>${val:,.2f}</b><br>(+${diff:,.2f})")
+            colors.append("#2962ff")
+            text_labels.append(f"${v:,.2f}  (+${v - min_v:,.2f})")
 
     fig = go.Figure(
         go.Bar(
-            x=exchanges,
-            y=vals,
+            y=venues,
+            x=values,
+            orientation="h",
+            marker=dict(color=colors, line=dict(color=BORDER_COLOR, width=1)),
             text=text_labels,
             textposition="inside",
-            insidetextanchor="middle",
-            marker=dict(color=colors, line=dict(color="#30363d", width=1.5)),
-            width=0.55
+            insidetextanchor="end",
+            textfont=dict(family="JetBrains Mono, monospace", size=11, color="#ffffff")
         )
     )
 
-    # Tight zoomed Y-axis so $50-$100 differences are immediately eye-catching
-    y_min = min_val * 0.9985
-    y_max = max_val * 1.0015
+    y_pad = (max_v - min_v) if max_v != min_v else min_v * 0.001
+    x_min = min_v - (y_pad * 0.8)
+    x_max = max_v + (y_pad * 0.4)
 
     fig.update_layout(
-        title=f"<b>Cross-Exchange Live Price Discrepancy ({coin})</b>",
         template="plotly_dark",
-        paper_bgcolor="#0d1117",
-        plot_bgcolor="#161b22",
-        yaxis=dict(range=[y_min, y_max], title="USD Price", gridcolor="#21262d"),
-        xaxis=dict(gridcolor="#21262d"),
-        height=320,
-        margin=dict(l=20, r=20, t=40, b=20)
-    )
-    return fig
-
-def create_sentiment_meter(score: int, classification: str) -> go.Figure:
-    """Modern neon gauge meter for Fear & Greed sentiment."""
-    fig = go.Figure(
-        go.Indicator(
-            mode="gauge+number",
-            value=score,
-            title={"text": f"<b>Market Sentiment: {classification}</b>", "font": {"size": 15, "color": "#f0f6fc"}},
-            number={"font": {"size": 42, "color": "#00F5A0" if score > 50 else "#FF4365"}},
-            gauge={
-                "axis": {"range": [0, 100], "tickwidth": 1, "tickcolor": "#8b949e"},
-                "bar": {"color": "#f0f6fc", "thickness": 0.25},
-                "steps": [
-                    {"range": [0, 25], "color": "#FF4365"},   # Extreme Fear
-                    {"range": [25, 45], "color": "#FF8C42"},  # Fear
-                    {"range": [45, 55], "color": "#E3D87E"},  # Neutral
-                    {"range": [55, 75], "color": "#7BDCB5"},  # Greed
-                    {"range": [75, 100], "color": "#00F5A0"}  # Extreme Greed
-                ],
-                "threshold": {"line": {"color": "#ffffff", "width": 4}, "thickness": 0.75, "value": score}
-            }
+        paper_bgcolor=BG_PANEL,
+        plot_bgcolor=BG_PANEL,
+        margin=dict(l=75, r=15, t=20, b=20),
+        height=190,
+        xaxis=dict(
+            range=[x_min, x_max],
+            showgrid=True,
+            gridcolor=GRID_COLOR,
+            tickfont=dict(family="JetBrains Mono, monospace", size=10, color=TEXT_MUTED)
+        ),
+        yaxis=dict(
+            showgrid=False,
+            tickfont=dict(family="JetBrains Mono, monospace", size=11, color=TEXT_REGULAR)
         )
-    )
-    fig.update_layout(
-        template="plotly_dark",
-        paper_bgcolor="#0d1117",
-        height=260,
-        margin=dict(l=20, r=20, t=30, b=20)
     )
     return fig
