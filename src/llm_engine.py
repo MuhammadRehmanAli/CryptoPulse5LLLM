@@ -74,11 +74,32 @@ def query_single_model(model_info: dict, prompt: str) -> dict:
         elif provider == "Google":
             if not gemini_client:
                 return {"name": name, "success": False, "error": "Gemini client missing key"}
-            res = gemini_client.models.generate_content(
-                model=model_slug,
-                contents=f"You are a Wall Street quantitative crypto strategist. Give direct, sharp, bulleted institutional analytics based on this live multi-exchange market snapshot. State: 1) Verdict (BULLISH/BEARISH/NEUTRAL), 2) Risk Level (LOW/MEDIUM/HIGH), 3) Key Trade/Arbitrage Observation. Limit to under 100 words.\n\nData:\n{prompt}"
-            )
-            return {"name": name, "provider": provider, "specialty": model_info["specialty"], "success": True, "analysis": res.text.strip()}
+            import time
+            candidates = [model_slug, "gemini-3.5-flash", "gemma-4-26b-a4b-it"]
+            last_err = None
+            for idx, candidate in enumerate(candidates):
+                try:
+                    res = gemini_client.models.generate_content(
+                        model=candidate,
+                        contents=f"You are a Wall Street quantitative crypto strategist. Give direct, sharp, bulleted institutional analytics based on this live multi-exchange market snapshot. State: 1) Verdict (BULLISH/BEARISH/NEUTRAL), 2) Risk Level (LOW/MEDIUM/HIGH), 3) Key Trade/Arbitrage Observation. Limit to under 100 words.\n\nData:\n{prompt}"
+                    )
+                    return {"name": name, "provider": provider, "specialty": model_info["specialty"], "success": True, "analysis": res.text.strip()}
+                except Exception as inner_e:
+                    last_err = inner_e
+                    time.sleep(0.5)
+                    continue
+            if groq_client:
+                res = groq_client.chat.completions.create(
+                    model="openai/gpt-oss-20b",
+                    messages=[
+                        {"role": "system", "content": "You are a Wall Street quantitative crypto strategist. Give direct, sharp, bulleted institutional analytics. State: 1) Verdict (BULLISH/BEARISH/NEUTRAL), 2) Risk Level (LOW/MEDIUM/HIGH), 3) Key Trade/Arbitrage Observation. Limit to under 100 words."},
+                        {"role": "user", "content": prompt}
+                    ],
+                    max_tokens=220,
+                    temperature=0.3
+                )
+                return {"name": name, "provider": f"{provider} (Fallback)", "specialty": model_info["specialty"], "success": True, "analysis": res.choices[0].message.content.strip()}
+            raise last_err
 
     except Exception as e:
         return {"name": name, "provider": provider, "specialty": model_info["specialty"], "success": False, "error": str(e)}
